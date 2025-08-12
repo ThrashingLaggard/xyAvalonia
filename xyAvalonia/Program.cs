@@ -1,8 +1,10 @@
 ﻿using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.ReactiveUI;
 using System;
 using System.Diagnostics;
 using System.Security.Principal;
-using xyToolz;
+using xyToolz.Helper.Logging;
 
 
 namespace xyAvalonia;
@@ -15,11 +17,18 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-
-        if (!IsRunningAsAdministrator())
+        try
         {
-            RequestAdministratorPrivileges();
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+
+            if (!IsRunningAsAdministrator())
+            {
+                RequestAdministratorPrivileges();
+            }
+        }
+        catch(Exception ex)
+        {
+            xyLog.ExLog(ex);
         }
     }
 
@@ -48,12 +57,14 @@ sealed class Program
         {
             xyLog.ExLog(ex);
         }
-    } 
+    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
-            .UsePlatformDetect()
             .WithInterFont()
-            .LogToTrace();
+            .LogToTrace()
+            .UseReactiveUI()
+            .UsePlatformDetect();
+         
 }

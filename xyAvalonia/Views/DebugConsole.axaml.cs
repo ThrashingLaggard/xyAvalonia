@@ -1,19 +1,15 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using Microsoft.VisualStudio.TestPlatform.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Security.Principal;
 using System.Threading.Tasks;
 using xyAvalonia.Services;
 using xyAvalonia.Views;
-using xyToolz;
 using xyToolz.Helper.Logging;
 
 namespace xyAvalonia;
