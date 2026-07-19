@@ -1,6 +1,13 @@
 <Project>
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <AvaloniaVersion>11.1.0</AvaloniaVersion>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Default</AnalysisMode>
+    <!-- Security and Reliability analyzer categories run as warnings via AnalysisMode/AnalysisLevel above. -->
+    <!-- CA2007 (ConfigureAwait(false)) is a library-authoring guideline; this solution is UI-only
+         (Avalonia windows/event handlers), never consumed from a non-UI SynchronizationContext,
+         so it adds noise without a real deadlock-avoidance benefit here. -->
+    <NoWarn>$(NoWarn);CA2007</NoWarn>
   </PropertyGroup>
 </Project>

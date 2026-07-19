@@ -1,271 +1,80 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using xyAvalonia.Services;
-using xyAvalonia.Views;
-using xyToolz.Helper.Logging;
+using xyLogger.Loggers;
 
-namespace xyAvalonia;
+namespace xyAvalonia.Views;
 
-// Neu hinzugefügter Delegate zur Unterstützung von zwei Parametern:
-public delegate void LogMessageHandler(string message, string? callerName);
-public delegate void ExLogMessageHandler(string message,  string? callerName);
-
-public partial class DebugConsole : Window
+/// <summary>
+/// A reusable Avalonia window that displays log/console output. Its single responsibility is
+/// showing text written to it; it has no knowledge of any specific logger implementation
+/// beyond the <see cref="Services.DebugConsoleSink"/> it exposes a <see cref="TextWriter"/> for,
+/// and the optional static <see cref="xyLog"/> event fallback below.
+/// </summary>
+public partial class DebugConsole : Window, IDisposable
 {
-    private bool IsException(string input)
-    {
-        if (!string.IsNullOrEmpty(input))
-        {
-            try
-            {
-                Exception exception = new Exception(input);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                xyLog.ExLog(ex);
-            }
-        }
-            return false;
-    }
+    private static readonly string[] TextFilePatterns = { "*.txt" };
 
+    private readonly TextWriter _consoleWriter;
+    private bool _disposed;
 
-    private TextWriter _consoleWriter;
-    private event LogMessageHandler? LogMessageReceived;
-    private event LogMessageHandler? ExLogMessageReceived;
-    //public event Action<String> LogMessageReceived;
-    public async void OnMessageReceived(String message, [CallerMemberName] String? callerName = null)
-    {
-        if (FormatMsgForLogs(message) is string content)
-        {
-            await _consoleWriter.WriteAsync(content);
-            LogMessageReceived?.Invoke(content,callerName);
-        }
-    }
-
-    public async void OnExMessageReceived(String message, [CallerMemberName] String? callerName = null)
-    {
-        if (!string.IsNullOrEmpty(message))
-        {
-            Exception exception = new Exception(message);
-            if (FormatExMsgForLogs(exception) is string exContent)
-            {
-                await _consoleWriter.WriteAsync(message);
-                ExLogMessageReceived?.Invoke(message, callerName);
-            }
-        }
-    }
-
+    /// <summary>
+    /// Creates the window and, as a side effect, redirects the process-wide
+    /// <see cref="Console.Out"/> and <see cref="Console.Error"/> to this window's output via
+    /// <see cref="Console.SetOut"/>/<see cref="Console.SetError"/>. Any <c>Console.Write</c>
+    /// call anywhere in the process will from this point appear in the console window. Creating
+    /// more than one <see cref="DebugConsole"/> means the last one constructed wins that redirect.
+    /// </summary>
     public DebugConsole()
     {
         InitializeComponent();
-        xyLog.LogMessageSent += OnMessageReceived;
-        xyLog.ExLogMessageSent += OnExMessageReceived;
         _consoleWriter = new ConsoleTextBoxWriter(ConsoleOutput);
         Console.SetOut(_consoleWriter);
         Console.SetError(_consoleWriter);
-
-    }
-    public async Task WriteAsync(dynamic e)  
-    {
-        if (!string.IsNullOrEmpty(e.Data))
-        {
-            Exception exception = new(e.Data);
-            if (FormatExMsgForLogs(exception) is   string exContent)
-            {
-                await _consoleWriter.WriteAsync(exContent);
-            }
-        }
-    }
-
-    public Task ReadProgramOutput(string programPath)
-    {
-        
-        Process process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = programPath,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            }
-        };
-
-        if( (MainWindow)this.Owner! is MainWindow mainWindow)
-        {
-          mainWindow.Hide();
-        }
-
-        process.OutputDataReceived += async (sender, e) => await _consoleWriter.WriteAsync(FormatMsgForLogs(e.Data!));
-        process.ErrorDataReceived += async (sender, e) => await WriteAsync(e);
-        
-
-        process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        return Task.CompletedTask;
-        
-        //mainWindow.Show();
-    }
-
-    [Obsolete]
-    private async Task WriteIntoFile(String outputText)
-    {
-        // Beispiel: Speichern in eine Textdatei
-        var saveFileDialog = new SaveFileDialog
-        {
-            Title = "Export Console Output",
-            Filters = new List<FileDialogFilter>
-        {
-            new FileDialogFilter { Name = "Text Files", Extensions = { "txt" } },
-            new FileDialogFilter { Name = "All Files", Extensions = { "*" } }
-        }
-        };
-
-        var result = await saveFileDialog.ShowAsync(this);
-        if (result != null)
-        {
-            File.WriteAllText(result, outputText);
-        }
-
-    }
-    #region EvtHandler
-
-    private async void Btn_StartMonitoringClick(object sender, RoutedEventArgs e)
-    {
-        if(txt_ProgramPath.Text is  string programPath)
-        {
-            await ReadProgramOutput(programPath);
-        }
-        else
-        {
-            await _consoleWriter.WriteAsync("Please enter valid program path");
-        }
-
     }
 
     /// <summary>
-    /// Submit yout input
+    /// The output surface for this console. Pass this to a
+    /// <c>new DebugConsoleSink(console.Writer)</c> and attach it to a host application's
+    /// <c>xyAsyncLogger&lt;T&gt;</c> via <c>AddSink</c> â€” this is the documented default
+    /// integration path.
     /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void AddButton_Click(Object sender, RoutedEventArgs e)
-    {
-        string input = InputTextBox.Text!;
-        if (!string.IsNullOrWhiteSpace(input))
-        {
-            var formatted = xyLogFormatter.FormatMessageForLogging(input);
-            _consoleWriter.Write(formatted);
-            InputTextBox.Text = string.Empty; // Eingabefeld leeren
-        }
-    }
-
+    public TextWriter Writer => _consoleWriter;
 
     /// <summary>
-    /// Clear the Debug Console
+    /// Optional fallback for host applications that only use the static <see cref="xyLog"/>
+    /// event API rather than <c>xyAsyncLogger&lt;T&gt;</c>. Prefer wiring a
+    /// <see cref="Services.DebugConsoleSink"/> to an <c>xyAsyncLogger&lt;T&gt;</c> instead.
     /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void BtnClear_Click(Object sender, RoutedEventArgs e)
+    public void AttachToStaticLogger()
     {
-        ConsoleOutput.Text = String.Empty;
-        //xyQOL.Crash(9999);
-    }
-
-    [Obsolete]
-    private void BtnExport_Click(Object sender, RoutedEventArgs e)
-    {
-        string? outputText = ConsoleOutput.Text;
-        try
-        {
-            using var _ = WriteIntoFile(outputText!);
-        }
-        catch (Exception ex)
-        {
-            xyLog.ExLog(ex);
-        }
-    }
-
-
-
-    /// <summary>
-    /// Delete the placehoder when clicking on it
-    /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void InputTextBox_GotFocus(Object sender, RoutedEventArgs e)
-    {
-        if (InputTextBox.Text == "Please enter your billing info here...")
-        {
-            InputTextBox.Text = string.Empty;
-        }
+        xyLog.LogMessageSent += OnStaticLogMessageReceived;
+        xyLog.ExLogMessageSent += OnStaticExLogMessageReceived;
     }
 
     /// <summary>
-    /// Put the placeholder back in...
+    /// Detaches the optional static-logger fallback subscribed via <see cref="AttachToStaticLogger"/>.
     /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void InputTextBox_LostFocus(Object sender, RoutedEventArgs e)
+    public void DetachFromStaticLogger()
     {
-        if (string.IsNullOrWhiteSpace(InputTextBox.Text))
-        {
-            InputTextBox.Text = "Please enter your billing info here...";
-        }
+        xyLog.LogMessageSent -= OnStaticLogMessageReceived;
+        xyLog.ExLogMessageSent -= OnStaticExLogMessageReceived;
     }
 
-    /// <summary>
-    /// Delete the placehoder when clicking on it
-    /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void PathTextBox_GotFocus(Object sender, RoutedEventArgs e)
-    {
-        if (InputTextBox.Text == "Enter the path of the target program")
-        {
-            InputTextBox.Text = string.Empty;
-        }
-    }
+    private void OnStaticLogMessageReceived(string message, string? callerName) => AppendText(message);
+
+    private void OnStaticExLogMessageReceived(string message, string? callerName) => AppendText(message);
 
     /// <summary>
-    /// Put the placeholder back in...
+    /// Appends a line of text to the console output on the UI thread.
     /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
-    private void PathTextBox_LostFocus(Object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(InputTextBox.Text))
-        {
-            InputTextBox.Text = "Enter the path of the target program";
-        }
-    }
-
-#endregion
-
-
-    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-    private static String FormatMsgForLogs(String message) => xyLogFormatter.FormatMessageForLogging(message);
-    private static String FormatExMsgForLogs(Exception exception) => xyLogFormatter.FormatExceptionDetails(exception, Microsoft.Extensions.Logging.LogLevel.Error);
-
-
-
-    /// <summary>
-    /// Text zur GUI hinzufügen
-    /// </summary>
-    /// <param name="message"></param>
-    public void AppendText(String message)
+    public void AppendText(string message)
     {
         Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -275,16 +84,102 @@ public partial class DebugConsole : Window
         });
     }
 
-    /// <summary>
-    /// Immer die neuesten Ausgaben
-    /// </summary>
     private void ScrollToEnd()
     {
-        var scrollViewer = this.FindControl<ScrollViewer>("ScrollViewer");
-        if (scrollViewer != null)
+        if (this.FindControl<ScrollViewer>("ScrollViewer") is { } scrollViewer)
         {
-            scrollViewer.Offset = new Vector(0, scrollViewer.Extent.Height);
+            scrollViewer.Offset = new Avalonia.Vector(0, scrollViewer.Extent.Height);
         }
     }
 
+    private void BtnClear_Click(object? sender, RoutedEventArgs e)
+    {
+        ConsoleOutput.Text = string.Empty;
+    }
+
+    private async void BtnExport_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await ExportAsync();
+        }
+        catch (IOException ex)
+        {
+            AppendText($"[Export failed] {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            AppendText($"[Export failed] {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Exports the current console content to a file chosen via the platform's storage provider.
+    /// </summary>
+    public async Task ExportAsync(CancellationToken ct = default)
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel?.StorageProvider is not { } storageProvider)
+        {
+            AppendText("[Export failed] No storage provider available on this platform.");
+            return;
+        }
+
+        var file = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Console Output",
+            SuggestedFileName = "console-output.txt",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("Text Files") { Patterns = TextFilePatterns },
+                FilePickerFileTypes.All,
+            },
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        await using var stream = await file.OpenWriteAsync();
+        await using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(ConsoleOutput.Text.AsMemory(), ct);
+    }
+
+    /// <summary>
+    /// Disposes this window's console writer when the window closes; see <see cref="Dispose()"/>.
+    /// </summary>
+    protected override void OnClosed(EventArgs e)
+    {
+        Dispose();
+        base.OnClosed(e);
+    }
+
+    /// <summary>
+    /// Disposes the window's own <see cref="ConsoleTextBoxWriter"/>. Called automatically when the
+    /// window closes (see <see cref="OnClosed"/>); callers do not need to call this manually in the
+    /// normal Show/close lifecycle.
+    /// </summary>
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <inheritdoc cref="Dispose()"/>
+    /// <param name="disposing"><see langword="true"/> if called from <see cref="Dispose()"/>.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (disposing)
+        {
+            _consoleWriter.Dispose();
+        }
+
+        _disposed = true;
+    }
 }

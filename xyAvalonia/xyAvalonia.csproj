@@ -3,7 +3,15 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <OutputType>Exe</OutputType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Ships XML doc comments in the package so IntelliSense works for consumers, not just in this repo. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591 (missing XML comment) is suppressed only for this project's own pre-existing demo/
+         template scaffolding (App's MainWindow/MainView/ViewModels/ViewLocator), which predates
+         this task and is out of scope to retrofit with docs; the actual public API surface this
+         package exists for (DebugConsole, DebugConsoleSink, ExternalProcessMonitorWindow,
+         ConsoleTextBoxWriter) is fully documented and not affected by this. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,12 +19,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.3.3" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.3" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.3" />
-    <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.3" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.ReactiveUI" />
     <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-    <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.3" />
-    <PackageReference Include="xyToolz" Version="1.0.59" />
+    <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" />
+    <PackageReference Include="xyToolz" />
+    <!-- Direct reference needed: DebugConsoleSink implements xyLogger.Interfaces.ILogSink, a compile-time dependency beyond what xyToolz pulls in transitively. -->
+    <PackageReference Include="xyLogger" />
   </ItemGroup>
 </Project>

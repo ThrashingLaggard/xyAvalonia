@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using System;
 using System.IO;
@@ -7,18 +7,32 @@ using System.Threading.Tasks;
 
 namespace xyAvalonia.Services
 {
+    /// <summary>
+    /// A <see cref="TextWriter"/> that appends everything written to it into an Avalonia
+    /// <see cref="TextBox"/>, auto-scrolling to the newest line. All writes are marshalled onto
+    /// the UI thread via <see cref="Dispatcher.UIThread"/>, so this writer is safe to call from
+    /// any thread. Typical uses: pass it to <see cref="Console.SetOut"/>/<see cref="Console.SetError"/>
+    /// to mirror console output into a GUI, or wrap it as the target for a
+    /// <c>DebugConsoleSink</c>.
+    /// </summary>
     public class ConsoleTextBoxWriter : TextWriter
     {
         private readonly TextBox _output;
 
+        /// <summary>
+        /// Creates a writer that appends to <paramref name="output"/>. Does not take ownership of
+        /// <paramref name="output"/>; the caller remains responsible for the control's lifetime.
+        /// </summary>
         public ConsoleTextBoxWriter(TextBox output)
         {
             _output = output;
         }
+
         /// <summary>
-        /// Write
+        /// Appends <paramref name="value"/> plus a newline to the target <see cref="TextBox"/> and
+        /// scrolls to it. Posted to the UI thread and returns immediately without waiting for the
+        /// UI update to complete; use <see cref="WriteAsync(string)"/> if you need to await it.
         /// </summary>
-        /// <param name="value"></param>
         public override void Write(string? value)
         {
             Dispatcher.UIThread.Post
@@ -30,11 +44,11 @@ namespace xyAvalonia.Services
                     }
             );
         }
+
         /// <summary>
-        /// Write Async
+        /// Appends <paramref name="value"/> plus a newline to the target <see cref="TextBox"/> and
+        /// scrolls to it, awaiting completion of the UI update.
         /// </summary>
-        /// <param name="value"></param>
-        /// <returns></returns>
         public override async Task WriteAsync( string? value)
         {
             await Dispatcher.UIThread.InvokeAsync
@@ -61,6 +75,7 @@ namespace xyAvalonia.Services
             _output.ScrollToLine(lineIndex);
         }
 
+        /// <inheritdoc />
         public override Encoding Encoding => Encoding.UTF8;
     }
 }
