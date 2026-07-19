@@ -1,0 +1,5 @@
+### xyDebugConsole Workflow in bash
+
+
+ ./generate-workflow.sh xyDebugConsole xyToolz/xyDebugConsole xyDebugConsole_API_KEY
+
