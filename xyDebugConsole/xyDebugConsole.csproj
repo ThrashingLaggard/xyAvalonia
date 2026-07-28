@@ -12,6 +12,12 @@
          package exists for (DebugConsole, DebugConsoleSink, ExternalProcessMonitorWindow,
          ConsoleTextBoxWriter) is fully documented and not affected by this. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Authors>Thrashing Laggard</Authors>
+    <Company>$(Authors) Industries</Company>
+    <Description>Custom debug console for apps without console</Description>
+    <PackageTags>debug, console, window, logging</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
   </PropertyGroup>
 
   <ItemGroup>
